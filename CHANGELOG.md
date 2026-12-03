@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.3
+
+Engine pinned to `@still-running/health-check` 2.3.2, which fixes the
+zero-write check. Many reports change: a branch covers a quiet write only if
+it is sure to end in an alert or a Stop and Error step, writes behind an IF or
+Switch whose outputs all write are no longer flagged, an error workflow or
+error output no longer lowers severity, and many n8n and Make steps are
+classified correctly. See the engine's changelog for the full list.
+
+**Fixed:** `list_rules` and `explain_finding` described the old rules for what
+lowers a zero-write severity and what counts as a covered write.
+
 ## 0.1.2
 
 Engine pinned to `@still-running/health-check` 2.3.1: a zero-write finding's

@@ -29,7 +29,9 @@ export const RULES: readonly RuleInfo[] = [
       'from a trigger must pass through — using dominator analysis, not path enumeration (a ' +
       'workflow with many branches has too many paths to walk by hand). If a dominator can ' +
       'structurally emit zero items (an empty search result, a filter with nothing matching), ' +
-      'the write is starved and the execution still reports success.',
+      'the write is starved and the execution still reports success. An IF, Switch, if-else or ' +
+      'router whose outputs all lead to a write is not blamed: it can skip any one of them, but ' +
+      'not leave the run with nothing.',
     whyItMatters:
       'This is the load-bearing distinction of the whole engine: whether a run CAN finish green ' +
       'having done nothing, never whether it DID. A silent zero-row run looks identical to a ' +
@@ -38,7 +40,9 @@ export const RULES: readonly RuleInfo[] = [
       'critical (the workflow\'s only write, nothing would surface the silence) down through ' +
       'high, medium, low, to info (a rollup note when more than 3 findings share this pattern — ' +
       'capped to the 3 most severe plus one summary, so a large workflow doesn\'t wallpaper the ' +
-      'output).',
+      'output). It drops when a run can reach an alert without failing, when the export states a ' +
+      'schedule, or when every step that could starve the write has a branch sure to end in an ' +
+      'alert or a Stop and Error. Error handling does not lower it: an empty run raises no error.',
     limitations:
       'A Code node (or any step whose logic can\'t be read statically) can only ever raise a ' +
       'finding to "possible" certainty, never "structural" — and "possible" alone never drives ' +
@@ -114,16 +118,18 @@ export interface ProtectionInfo {
 export const PROTECTIONS: readonly ProtectionInfo[] = [
   {
     kind: 'guarded-write',
-    title: 'A write is covered if everything upstream of it that could starve it has somewhere else to send the empty case',
+    title: 'A write is covered if every step upstream that could starve it has a branch that tells somebody',
     detail:
-      'Every dominator of the write that can structurally emit zero items also has another ' +
-      'live branch (an else, an error route, an alert) — so the empty case doesn\'t vanish, ' +
-      'it goes somewhere.',
+      'Every step that could leave the write with nothing also has another branch that is sure ' +
+      'to end in an alert or a Stop and Error. A branch that merely exists, or an error output ' +
+      'an empty result never goes down, does not count.',
   },
   {
     kind: 'error-handler',
     title: 'A workflow-level error handler is set',
-    detail: 'Anything that throws reaches it, rather than sitting unnoticed in the execution list.',
+    detail:
+      'Anything that throws reaches it, rather than sitting unnoticed in the execution list. ' +
+      'It does not cover an empty run, which raises no error.',
   },
   {
     kind: 'known-cadence',
